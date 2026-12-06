@@ -404,6 +404,9 @@ export function EditorPanel(): JSX.Element {
     };
   }, [editor]);
 
+  useEffect(() => {
+    if (!editor) return;
+
     const handleUpdate = ({ editor: instance }: { editor: Editor }) => {
       if (!activePageIdRef.current) return;
       const html = instance.getHTML();
