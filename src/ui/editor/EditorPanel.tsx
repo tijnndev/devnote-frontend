@@ -355,73 +355,87 @@ export function EditorPanel(): JSX.Element {
       ],
       content: '',
       editable: enabled,
-      onKeyDown({ editor: instance, event }) {
-        // When Backspace is pressed on an empty nested list item,
-        // lift it out so the indentation is removed along with the bullet.
-        if (event.key !== 'Backspace') return false;
-
-        const { state } = instance;
-        const { $from } = state.selection;
-
-        // Find the closest listItem ancestor
-        let listItemDepth = 0;
-        for (let i = $from.depth; i > 0; i--) {
-          if ($from.node(i).type.name === 'listItem') {
-            listItemDepth = i;
-            break;
-          }
-        }
-
-        if (listItemDepth === 0) return false;
-
-        const listItem = $from.node(listItemDepth);
-
-        // Only handle empty list items
-        if (listItem.textContent.length > 0) return false;
-
-        // Check if nested (a parent is also a listItem)
-        for (let i = listItemDepth - 1; i > 0; i--) {
-          if ($from.node(i).type.name === 'listItem') {
-            event.preventDefault();
-            instance.chain().focus().liftListItem('listItem').run();
-            return true;
-          }
-        }
-
-        return false;
-      },
-      onUpdate({ editor: instance }: { editor: Editor }) {
-        if (!activePageIdRef.current) return;
-        const html = instance.getHTML();
-        const text = instance.state.doc.textContent;
-        const json = instance.getJSON();
-
-        // Use hash for faster comparison instead of deep JSON stringify
-        const jsonHash = simpleHash(json);
-        const prev = latestContentRef.current;
-        const isSame =
-          prev.html === html &&
-          prev.text === text &&
-          lastJsonHashRef.current === jsonHash;
-        
-        if (isSame) return;
-
-        lastJsonHashRef.current = jsonHash;
-        latestContentRef.current = { html, text, json };
-        setPageState((prev) => ({
-          ...prev,
-          contentHtml: html,
-          contentText: text,
-          contentJson: json
-        }));
-        saveGenRef.current += 1;
-        hasPendingChangesRef.current = true;
-        setHasPendingChanges(true);
-        scheduleSave();
-      }
     },
     [pageId]
   );
+
+  useEffect(() => {
+    if (!editor) return;
+
+    const handleKeyDown = ({ editor: instance, event }: { editor: Editor; event: KeyboardEvent }) => {
+      // When Backspace is pressed on an empty nested list item,
+      // lift it out so the indentation is removed along with the bullet.
+      if (event.key !== 'Backspace') return false;
+
+      const { state } = instance;
+      const { $from } = state.selection;
+
+      // Find the closest listItem ancestor
+      let listItemDepth = 0;
+      for (let i = $from.depth; i > 0; i--) {
+        if ($from.node(i).type.name === 'listItem') {
+          listItemDepth = i;
+          break;
+        }
+      }
+
+      if (listItemDepth === 0) return false;
+
+      const listItem = $from.node(listItemDepth);
+
+      // Only handle empty list items
+      if (listItem.textContent.length > 0) return false;
+
+      // Check if nested (a parent is also a listItem)
+      for (let i = listItemDepth - 1; i > 0; i--) {
+        if ($from.node(i).type.name === 'listItem') {
+          event.preventDefault();
+          instance.chain().focus().liftListItem('listItem').run();
+          return true;
+        }
+      }
+
+      return false;
+    };
+
+    const handleUpdate = ({ editor: instance }: { editor: Editor }) => {
+      if (!activePageIdRef.current) return;
+      const html = instance.getHTML();
+      const text = instance.state.doc.textContent;
+      const json = instance.getJSON();
+
+      // Use hash for faster comparison instead of deep JSON stringify
+      const jsonHash = simpleHash(json);
+      const prev = latestContentRef.current;
+      const isSame =
+        prev.html === html &&
+        prev.text === text &&
+        lastJsonHashRef.current === jsonHash;
+      
+      if (isSame) return;
+
+      lastJsonHashRef.current = jsonHash;
+      latestContentRef.current = { html, text, json };
+      setPageState((prev) => ({
+        ...prev,
+        contentHtml: html,
+        contentText: text,
+        contentJson: json
+      }));
+      saveGenRef.current += 1;
+      hasPendingChangesRef.current = true;
+      setHasPendingChanges(true);
+      scheduleSave();
+    };
+
+    editor.on('keydown', handleKeyDown);
+    editor.on('update', handleUpdate);
+
+    return () => {
+      editor.off('keydown', handleKeyDown);
+      editor.off('update', handleUpdate);
+    };
+  }, [editor, scheduleSave]);
 
   // initial auto-save state is read synchronously in the useState initializer above
 
