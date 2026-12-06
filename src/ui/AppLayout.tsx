@@ -40,7 +40,7 @@ export function AppLayout() {
       <button
         type="button"
         onClick={openMobileNav}
-        className="absolute left-3 top-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-800 bg-slate-900/90 text-slate-300 shadow transition hover:bg-slate-800 md:hidden"
+        className="absolute right-3 top-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-800 bg-slate-900/90 text-slate-300 shadow transition hover:bg-slate-800 md:hidden"
         aria-label="Open navigation"
       >
         <Menu className="h-4 w-4" />
