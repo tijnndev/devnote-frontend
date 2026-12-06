@@ -428,11 +428,9 @@ export function EditorPanel(): JSX.Element {
       scheduleSave();
     };
 
-    editor.on('keydown', handleKeyDown);
     editor.on('update', handleUpdate);
 
     return () => {
-      editor.off('keydown', handleKeyDown);
       editor.off('update', handleUpdate);
     };
   }, [editor, scheduleSave]);
