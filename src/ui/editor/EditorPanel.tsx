@@ -23,11 +23,13 @@ import Link from '@tiptap/extension-link';
 import StarterKit from '@tiptap/starter-kit';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
-import { Loader2 } from 'lucide-react';
+import { Loader2, LogOut } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 import { fetchPage, updatePage } from '../../api/notes';
 import type { Page } from '../../api/types';
 import { queryKeys } from '../../lib/queryKeys';
+import { useAuthStore } from '../../store/auth';
 import { useSelectionStore } from '../../store/selection';
 import { Toolbar } from '../toolbar/Toolbar';
 
@@ -193,6 +195,8 @@ const AUTO_SAVE_STORAGE_KEY = 'devnote:auto-save-enabled';
 
 export function EditorPanel(): JSX.Element {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const clearApiKey = useAuthStore((state) => state.clearApiKey);
   const { pageId } = useSelectionStore();
   const [pageState, setPageState] = useState<PageState>(defaultPageState);
   const [saving, setSaving] = useState(false);
@@ -351,6 +355,41 @@ export function EditorPanel(): JSX.Element {
       ],
       content: '',
       editable: enabled,
+      onKeyDown({ editor: instance, event }) {
+        // When Backspace is pressed on an empty nested list item,
+        // lift it out so the indentation is removed along with the bullet.
+        if (event.key !== 'Backspace') return false;
+
+        const { state } = instance;
+        const { $from } = state.selection;
+
+        // Find the closest listItem ancestor
+        let listItemDepth = 0;
+        for (let i = $from.depth; i > 0; i--) {
+          if ($from.node(i).type.name === 'listItem') {
+            listItemDepth = i;
+            break;
+          }
+        }
+
+        if (listItemDepth === 0) return false;
+
+        const listItem = $from.node(listItemDepth);
+
+        // Only handle empty list items
+        if (listItem.textContent.length > 0) return false;
+
+        // Check if nested (a parent is also a listItem)
+        for (let i = listItemDepth - 1; i > 0; i--) {
+          if ($from.node(i).type.name === 'listItem') {
+            event.preventDefault();
+            instance.chain().focus().liftListItem('listItem').run();
+            return true;
+          }
+        }
+
+        return false;
+      },
       onUpdate({ editor: instance }: { editor: Editor }) {
         if (!activePageIdRef.current) return;
         const html = instance.getHTML();
@@ -618,6 +657,12 @@ export function EditorPanel(): JSX.Element {
     setAutoSaveEnabled((prev) => !prev);
   };
 
+  const handleLogout = () => {
+    clearApiKey();
+    queryClient.clear();
+    navigate('/login', { replace: true });
+  };
+
   const handleSurfaceChange = (surface: 'document' | 'canvas') => {
     const currentPageId = activePageIdRef.current;
     if (currentPageId) {
@@ -784,6 +829,14 @@ export function EditorPanel(): JSX.Element {
               {autoSaveEnabled ? 'Auto-save on' : 'Auto-save off'}
             </button>
             <div className="text-xs text-slate-500 md:text-right">{statusText}</div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label="Log out"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-700 bg-slate-800/60 text-slate-400 transition hover:border-slate-600 hover:bg-slate-700 hover:text-slate-200"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
           </div>
         </div>
         {activeSurface === 'document' ? (
