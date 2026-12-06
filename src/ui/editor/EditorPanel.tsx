@@ -362,11 +362,12 @@ export function EditorPanel(): JSX.Element {
   useEffect(() => {
     if (!editor) return;
 
-    const handleKeyDown = ({ editor: instance, event }: { editor: Editor; event: KeyboardEvent }) => {
+    const handleKeyDown = (event: KeyboardEvent) => {
       // When Backspace is pressed on an empty nested list item,
       // lift it out so the indentation is removed along with the bullet.
-      if (event.key !== 'Backspace') return false;
+      if (event.key !== 'Backspace') return;
 
+      const instance = editor;
       const { state } = instance;
       const { $from } = state.selection;
 
@@ -379,24 +380,29 @@ export function EditorPanel(): JSX.Element {
         }
       }
 
-      if (listItemDepth === 0) return false;
+      if (listItemDepth === 0) return;
 
       const listItem = $from.node(listItemDepth);
 
       // Only handle empty list items
-      if (listItem.textContent.length > 0) return false;
+      if (listItem.textContent.length > 0) return;
 
       // Check if nested (a parent is also a listItem)
       for (let i = listItemDepth - 1; i > 0; i--) {
         if ($from.node(i).type.name === 'listItem') {
           event.preventDefault();
           instance.chain().focus().liftListItem('listItem').run();
-          return true;
+          return;
         }
       }
-
-      return false;
     };
+
+    editor.view.dom.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      editor.view.dom.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [editor]);
 
     const handleUpdate = ({ editor: instance }: { editor: Editor }) => {
       if (!activePageIdRef.current) return;
